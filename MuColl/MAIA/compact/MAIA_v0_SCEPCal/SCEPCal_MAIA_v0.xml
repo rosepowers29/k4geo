@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lccdd>
+
+  <!--
+      SCEPCal (Segmented Crystal Electromagnetic Precision Calorimeter, Wonyong Chung) main layer,
+      sized to replace the MAIA_v0 ECal. Included from MAIA_v0_SCEPCal.xml, which provides the
+      DetID_ECal_*, HCalEndcap_min_z and env_safety constants used below.
+      PbWO optical properties (RI_PbWO, AbsLen_PbWO) are shared with IDEA_o2_v01.
+  -->
+
+  <includes>
+    <gdmlFile ref="../../../../FCCee/IDEA/compact/IDEA_o2_v01/SCEPCal_properties_o1_v01.xml"/>
+  </includes>
+
+  <materials>
+    <!-- As in IDEA_o2_v01_CI: keep RINDEX + ABSLENGTH for Cherenkov production/propagation.
+         Scintillation is parametrized from edep in SCEPCal_MainSDAction (SmearSsignal), so the
+         scintillation optical properties are dropped. No optical surfaces (useOpticalSurfaces=false). -->
+    <material name="PbWO">
+      <D value="8.28" unit="g/cm3"/>
+      <composite n="1" ref="Pb"/>
+      <composite n="1" ref="W"/>
+      <composite n="4" ref="O"/>
+      <property name="RINDEX"    ref="RI_PbWO"/>
+      <property name="ABSLENGTH" ref="AbsLen_PbWO"/>
+    </material>
+  </materials>
+
+  <display>
+    <vis name="crystalFVis" alpha="1" r="0.0" g="0.0" b="1.0" showDaughters="true" visible="false"/>
+    <vis name="crystalRVis" alpha="1" r="0.0" g="0.5" b="1.0" showDaughters="true" visible="false"/>
+    <vis name="barrelAssemblyGlobalVis" alpha="0.1" r="1." g="0." b="0." showDaughters="true" visible="false"/>
+    <vis name="barrelAssemblyPhiVis" alpha="0.1" r="0." g="1." b="0." showDaughters="true" visible="true"/>
+    <vis name="barrelAssemblyThetaVis" alpha="0.1" r="0." g="0." b="1." showDaughters="true" visible="false"/>
+    <vis name="endcapAssemblyGlobalVis" alpha="0.1" r="1." g="0." b="0." showDaughters="true" visible="false"/>
+    <vis name="endcapAssemblyPhiVis" alpha="0.1" r="0." g="1." b="0." showDaughters="true" visible="true"/>
+    <vis name="endcapAssemblyThetaVis" alpha="0.1" r="0." g="0." b="1." showDaughters="true" visible="false"/>
+    <vis name="scepcalAssemblyGlobalVis" alpha="0.5" r="0.1" g="0.2" b="0.1" showDaughters="true" visible="false"/>
+  </display>
+
+  <define>
+    <!-- Barrel front face at r = 1875 mm: clears the solenoid envelope (r <= 1856.9 mm) -->
+    <!-- Endcap front face at |z| = 2307 mm: clears the solenoid once Solenoid_half_length = 2292 mm -->
+    <constant name="scepcal_barrel_half_z"         value="2307*mm"/>
+    <constant name="scepcal_barrel_inner_r"        value="1875*mm"/>
+    <constant name="scepcal_phi_segments"          value="128"/>
+    <constant name="scepcal_beampipe_opening"      value="45*cm"/>
+    <constant name="scepcal_projective_offset_r"   value="10*cm"/>
+    <constant name="scepcal_projective_offset_x"   value="10*cm"/>
+    <constant name="scepcal_xtal_theta_width"      value="1*cm"/>
+    <constant name="scepcal_xtal_divisions_f"      value="1"/>
+    <constant name="scepcal_xtal_divisions_r"      value="1"/>
+    <!-- 23 cm of PbWO (~26 X0) so that the barrel (r <= ~2116 mm) and the endcap (|z| <= ~2547 mm)
+         fit inside the MAIA HCal (barrel r >= 2126 mm, endcap |z| >= 2575.8 mm) -->
+    <constant name="scepcal_xtal_length_f"         value="5*cm"/>
+    <constant name="scepcal_xtal_length_r"         value="18*cm"/>
+    <constant name="scepcal_mainlayer_reargap"     value="1*cm"/>
+    <!-- Cut the conical tips of the barrel envelope (which reach |z| ~ 2587 mm) before the HCal endcap -->
+    <constant name="scepcal_envelope_max_z"        value="HCalEndcap_min_z - 3*env_safety"/>
+
+    <!-- Construct everything: barrel has 2*floor(2307/10) = 460 theta rings, 9 gamma towers per phi slice -->
+    <constant name="scepcal_phi_load_start"          value="0"/>
+    <constant name="scepcal_phi_load_end"            value="scepcal_phi_segments-1"/>
+    <constant name="scepcal_barrel_theta_load_start" value="0"/>
+    <constant name="scepcal_barrel_theta_load_end"   value="459"/>
+    <constant name="scepcal_barrel_gamma_load_start" value="0"/>
+    <constant name="scepcal_barrel_gamma_load_end"   value="8"/>
+  </define>
+
+  <readouts>
+    <readout name="SCEPCal_Main">
+      <segmentation type="SCEPCal_MainSegmentation_k4geo"/>
+      <id>system:5,phi:7,theta:11,gamma:4,epsilon:4,depth:1,cherenkov:1</id>
+    </readout>
+  </readouts>
+
+  <detectors>
+    <!-- Takes over the MAIA ECal IDs: barrel crystals carry system=DetID_ECal_Barrel (20),
+         endcap crystals system=DetID_ECal_Endcap (29) -->
+    <detector id="DetID_ECal_Barrel"
+              name="SCEPCal_MainLayer"
+              type="SCEPCal_MainLayer"
+              readout="SCEPCal_Main"
+              vis="scepcalAssemblyGlobalVis"
+              sensitive="true">
+      <type_flags type="DetType_CALORIMETER + DetType_ELECTROMAGNETIC + DetType_BARREL + DetType_ENDCAP"/>
+
+      <dim    barrelHalfZ="scepcal_barrel_half_z"
+              barrelInnerR="scepcal_barrel_inner_r"
+
+              crystalThetaWidth="scepcal_xtal_theta_width"
+
+              crystalDivisionsF="scepcal_xtal_divisions_f"
+              crystalDivisionsR="scepcal_xtal_divisions_r"
+
+              crystalFlength="scepcal_xtal_length_f"
+              crystalRlength="scepcal_xtal_length_r"
+
+              beampipe_opening="scepcal_beampipe_opening"
+              rear_gap="scepcal_mainlayer_reargap"
+
+              phiSegments="scepcal_phi_segments"
+
+              projectiveOffsetR="scepcal_projective_offset_r"
+              projectiveOffsetX="scepcal_projective_offset_x"
+
+              envelopeMaxZ="scepcal_envelope_max_z"
+
+              useOpticalSurfaces="false"
+
+              phi_load_start="scepcal_phi_load_start"
+              phi_load_end="scepcal_phi_load_end"
+              theta_load_start="scepcal_barrel_theta_load_start"
+              theta_load_end="scepcal_barrel_theta_load_end"
+              gamma_load_start="scepcal_barrel_gamma_load_start"
+              gamma_load_end="scepcal_barrel_gamma_load_end"
+              />
+
+      <barrel    system="DetID_ECal_Barrel" construct="true"/>
+      <endcap    system="DetID_ECal_Endcap" construct="true"/>
+
+      <crystalF  material="PbWO"          vis="crystalFVis"/>
+      <crystalR  material="PbWO"          vis="crystalRVis"/>
+
+      <barrelAssemblyGlobalVis  vis="barrelAssemblyGlobalVis"/>
+      <barrelAssemblyPhiVis     vis="barrelAssemblyPhiVis"/>
+      <barrelAssemblyThetaVis   vis="barrelAssemblyThetaVis"/>
+
+      <endcapAssemblyGlobalVis  vis="endcapAssemblyGlobalVis"/>
+      <endcapAssemblyPhiVis     vis="endcapAssemblyPhiVis"/>
+      <endcapAssemblyThetaVis   vis="endcapAssemblyThetaVis"/>
+
+      <scepcalAssemblyGlobalVis vis="scepcalAssemblyGlobalVis"/>
+    </detector>
+  </detectors>
+
+</lccdd>

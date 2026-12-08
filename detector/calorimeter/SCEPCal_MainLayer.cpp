@@ -12,6 +12,7 @@
 #include "TGeoTrd2.h"
 #include "detectorSegmentations/SCEPCal_MainSegmentationHandle_k4geo.h"
 #include <bitset>
+#include <stdexcept>
 #include <unordered_map>
 
 #include "XML/Utilities.h"
@@ -684,6 +685,23 @@ static dd4hep::Ref_t create_detector_SCEPCal_MainLayer(dd4hep::Detector& theDete
   double br_phislice_8pa_y0 = (br_phislice_8pa_z1 + PROJ_OFFSET_R) * tan(thC_br_end + D_THETA_BARREL / 2);
   double br_phislice_8pa_y2 = (br_phislice_8pa_z2 + PROJ_OFFSET_R) * tan(thC_br_end + D_THETA_BARREL / 2);
 
+  // Optional clip of the barrel envelope in |z|. The conical ends of the barrel envelope extend beyond
+  // the crystals, out to |z| = br_phislice_8pa_y2 at r = rmax. When the barrel is surrounded by other
+  // detectors (e.g. the MAIA HCal endcap) this tip can be cut off at envelopeMaxZ.
+  double br_env_zmax = br_phislice_8pa_y2;
+  double br_env_rmin_at_zmax = br_phislice_8pa_z2;
+  if (dimXML.hasAttr(_Unicode(envelopeMaxZ))) {
+    const double ENVELOPE_MAX_Z = dimXML.attr<double>(_Unicode(envelopeMaxZ));
+    if (ENVELOPE_MAX_Z < br_phislice_8pa_y2) {
+      if (ENVELOPE_MAX_Z <= br_phislice_8pa_y0)
+        throw std::runtime_error("SCEPCal_MainLayer: envelopeMaxZ is smaller than the barrel inner half length");
+      br_env_zmax = ENVELOPE_MAX_Z;
+      br_env_rmin_at_zmax = br_phislice_8pa_z1 + (br_phislice_8pa_z2 - br_phislice_8pa_z1) *
+                                                     (ENVELOPE_MAX_Z - br_phislice_8pa_y0) /
+                                                     (br_phislice_8pa_y2 - br_phislice_8pa_y0);
+    }
+  }
+
   // Endcap phi-slice envelope geometry
   double thC_ec_end = THETA_SIZE_ENDCAP - D_THETA_ENDCAP / 2;
   double thC_ec_beg = D_THETA_ENDCAP / 2 + ENDCAP_THETA_START * D_THETA_ENDCAP;
@@ -803,10 +821,9 @@ static dd4hep::Ref_t create_detector_SCEPCal_MainLayer(dd4hep::Detector& theDete
   ScepcalDetElement.addExtension<dd4hep::rec::LayeredCalorimeterData>(extensionData);
 
   // Global assembly volumes
-  std::vector<double> zBarrelPolyhedra = {-br_phislice_8pa_y2, -br_phislice_8pa_y0, br_phislice_8pa_y0,
-                                          br_phislice_8pa_y2};
-  std::vector<double> rminBarrelPolyhedra = {br_phislice_8pa_z2, br_phislice_8pa_z1, br_phislice_8pa_z1,
-                                             br_phislice_8pa_z2};
+  std::vector<double> zBarrelPolyhedra = {-br_env_zmax, -br_phislice_8pa_y0, br_phislice_8pa_y0, br_env_zmax};
+  std::vector<double> rminBarrelPolyhedra = {br_env_rmin_at_zmax, br_phislice_8pa_z1, br_phislice_8pa_z1,
+                                             br_env_rmin_at_zmax};
   std::vector<double> rmaxBarrelPolyhedra = {br_phislice_8pa_z2, br_phislice_8pa_z2, br_phislice_8pa_z2,
                                              br_phislice_8pa_z2};
 
@@ -818,29 +835,39 @@ static dd4hep::Ref_t create_detector_SCEPCal_MainLayer(dd4hep::Detector& theDete
   std::vector<double> rminEndcapPolyhedra_1 = {ec_beg_phislice_8pa_y2, ec_beg_phislice_8pa_y0};
   std::vector<double> rmaxEndcapPolyhedra_1 = {ec_end_phislice_8pa_y2, ec_end_phislice_8pa_y0};
 
+  // Top-level assembly holding barrel and both endcaps, so the whole detector hangs under one placed
+  // DetElement with one child DetElement per part. Barrel and endcap system numbers differ, so "system"
+  // is set on each part. The -z endcap is told apart from the +z endcap by its crystal theta indices.
+  dd4hep::Assembly scepcalAssemblyVol(detName + "_assembly");
+  dd4hep::PlacedVolume scepcalAssemblyPlacedVol = experimentalHall.placeVolume(scepcalAssemblyVol);
+  ScepcalDetElement.setPlacement(scepcalAssemblyPlacedVol);
+
   dd4hep::Polyhedra barrelGlobalAssemblyShape(PHI_SEGMENTS, D_PHI_GLOBAL / 2, 2 * M_PI, zBarrelPolyhedra,
                                               rminBarrelPolyhedra, rmaxBarrelPolyhedra);
   dd4hep::Volume barrelGlobalAssemblyVol("barrelGlobalAssemblyVol", barrelGlobalAssemblyShape, theDetector.air());
   barrelGlobalAssemblyVol.setVisAttributes(theDetector, barrelAssemblyGlobalVisXML.visStr());
-  dd4hep::PlacedVolume barrelAssemblyPlacedVol = experimentalHall.placeVolume(barrelGlobalAssemblyVol);
+  dd4hep::PlacedVolume barrelAssemblyPlacedVol = scepcalAssemblyVol.placeVolume(barrelGlobalAssemblyVol);
   barrelAssemblyPlacedVol.addPhysVolID("system", BARREL_SYSTEM_NO);
+  dd4hep::DetElement barrelDetElement(ScepcalDetElement, "barrel", 0);
+  barrelDetElement.setPlacement(barrelAssemblyPlacedVol);
 
   dd4hep::Polyhedra endcapGlobalAssemblyShape(PHI_SEGMENTS, D_PHI_GLOBAL / 2, 2 * M_PI, zEndcapPolyhedra,
                                               rminEndcapPolyhedra, rmaxEndcapPolyhedra);
   dd4hep::Volume endcapGlobalAssemblyVol("endcapGlobalAssemblyVol", endcapGlobalAssemblyShape, theDetector.air());
   endcapGlobalAssemblyVol.setVisAttributes(theDetector, endcapAssemblyGlobalVisXML.visStr());
-  dd4hep::PlacedVolume endcapAssemblyPlacedVol = experimentalHall.placeVolume(endcapGlobalAssemblyVol);
+  dd4hep::PlacedVolume endcapAssemblyPlacedVol = scepcalAssemblyVol.placeVolume(endcapGlobalAssemblyVol);
   endcapAssemblyPlacedVol.addPhysVolID("system", ENDCAP_SYSTEM_NO);
+  dd4hep::DetElement endcapDetElement(ScepcalDetElement, "endcap_pos", 1);
+  endcapDetElement.setPlacement(endcapAssemblyPlacedVol);
 
   dd4hep::Polyhedra endcapGlobalAssemblyShape_1(PHI_SEGMENTS, D_PHI_GLOBAL / 2, 2 * M_PI, zEndcapPolyhedra_1,
                                                 rminEndcapPolyhedra_1, rmaxEndcapPolyhedra_1);
   dd4hep::Volume endcapGlobalAssemblyVol_1("endcapGlobalAssemblyVol_1", endcapGlobalAssemblyShape_1, theDetector.air());
   endcapGlobalAssemblyVol_1.setVisAttributes(theDetector, endcapAssemblyGlobalVisXML.visStr());
-  dd4hep::PlacedVolume endcapAssemblyPlacedVol_1 = experimentalHall.placeVolume(endcapGlobalAssemblyVol_1);
+  dd4hep::PlacedVolume endcapAssemblyPlacedVol_1 = scepcalAssemblyVol.placeVolume(endcapGlobalAssemblyVol_1);
   endcapAssemblyPlacedVol_1.addPhysVolID("system", ENDCAP_SYSTEM_NO);
-  endcapAssemblyPlacedVol_1.addPhysVolID("theta", 1);
-
-  ScepcalDetElement.setPlacement(barrelAssemblyPlacedVol);
+  dd4hep::DetElement endcapDetElement_1(ScepcalDetElement, "endcap_neg", 2);
+  endcapDetElement_1.setPlacement(endcapAssemblyPlacedVol_1);
 
   // Pre-build phi rotation maps
   std::unordered_map<int, RotationZ> phi_barrel_rotations, phi_endcap_rotations;

@@ -6,6 +6,7 @@ The following MAIA detector models are available in k4geo ( current production m
 | ------------- | ---------------------------|--------|---------|----------|-------------------|
 | MAIA_v0	    | Initial MAIA design        | sci    | Si      | RPC      |  validated        |
 | MAIA_v1	    | MAIA_v0 geometry, computed field map | sci    | Si      | RPC      |  development      |
+| MAIA_v0_SCEPCal | MAIA_v0 with the SCEPCal crystal ECal | sci | PbWO crystals (dual readout) | RPC | development |
 | ------------- | ---------------------------|--------|---------|----------|-------------------|
 
 ## Details
@@ -30,3 +31,24 @@ The following MAIA detector models are available in k4geo ( current production m
   [utils/make_maia_fieldmap.py](../../../utils/make_maia_fieldmap.py). Its
   methodology, ROOT file format and validation are documented in
   [./MAIA_v1/fieldmap_description.md](./MAIA_v1/fieldmap_description.md)
+
+### MAIA_v0_SCEPCal
+- MAIA_v0 with the W/Si ECal replaced by the SCEPCal segmented crystal dual-readout calorimeter
+  (the `SCEPCal_MainLayer` detector also used in IDEA_o2_v01; main layer only, no timing layer)
+- Compact file: [./MAIA_v0_SCEPCal/MAIA_v0_SCEPCal.xml](./MAIA_v0_SCEPCal/MAIA_v0_SCEPCal.xml); every other
+  sub-detector and the field are included unchanged from `../MAIA_v0/`
+- SCEPCal parameters: [./MAIA_v0_SCEPCal/SCEPCal_MAIA_v0.xml](./MAIA_v0_SCEPCal/SCEPCal_MAIA_v0.xml)
+  - barrel inner radius 1875 mm, half length 2307 mm; 128 phi slices, 1 cm crystal towers
+  - 5 cm front + 18 cm rear PbWO crystals (~26 X0), so that the calorimeter fits inside the MAIA HCal
+    (barrel r <= ~2116 mm, endcap |z| <= ~2542 mm); the conical tips of the barrel envelope are clipped
+    at `HCalEndcap_min_z` with the `envelopeMaxZ` option
+  - takes over the ECal IDs: detector ID and barrel `system` = `DetID_ECal_Barrel` (20),
+    endcap `system` = `DetID_ECal_Endcap` (29)
+  - readout `SCEPCal_Main`; with `SCEPCal_MainSDAction` the hit collections are `SCEPCal_MainEdep`,
+    `SCEPCal_MainScounts` and `SCEPCal_MainCcounts`. Cherenkov photons are produced by Geant4, so the
+    simulation needs Cherenkov/optical-photon physics; scintillation is parametrized from the energy deposit
+- `Solenoid_half_length` reduced from 2307 mm to 2292 mm so the solenoid clears the SCEPCal endcap front face.
+  The field is unchanged (its `zmax` is set from `ECalEndcap_min_z`, which is kept)
+- The gaps between the round SCEPCal and the 12-sided HCal are left as world material
+- The digitisation/reconstruction (MAIAConfig) still expects the MAIA_v0 ECal collections and is not
+  adapted to this model
