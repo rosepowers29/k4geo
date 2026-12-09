@@ -38,9 +38,10 @@ The following MAIA detector models are available in k4geo ( current production m
 - Compact file: [./MAIA_v0_SCEPCal/MAIA_v0_SCEPCal.xml](./MAIA_v0_SCEPCal/MAIA_v0_SCEPCal.xml); every other
   sub-detector and the field are included unchanged from `../MAIA_v0/`
 - SCEPCal parameters: [./MAIA_v0_SCEPCal/SCEPCal_MAIA_v0.xml](./MAIA_v0_SCEPCal/SCEPCal_MAIA_v0.xml)
-  - barrel inner radius 1875 mm, half length 2307 mm; 128 phi slices, 1 cm crystal towers
+  - barrel inner radius 1875 mm, half length 2311 mm (the endcap envelope then starts at |z| = 2307.3 mm, clear
+    of the trackers at 2306 mm); 128 phi slices, 1 cm crystal towers
   - 5 cm front + 18 cm rear PbWO crystals (~26 X0), so that the calorimeter fits inside the MAIA HCal
-    (barrel r <= ~2116 mm, endcap |z| <= ~2542 mm); the conical tips of the barrel envelope are clipped
+    (barrel r <= ~2116 mm, endcap |z| <= ~2546 mm); the conical tips of the barrel envelope are clipped
     at `HCalEndcap_min_z` with the `envelopeMaxZ` option
   - takes over the ECal IDs: detector ID and barrel `system` = `DetID_ECal_Barrel` (20),
     endcap `system` = `DetID_ECal_Endcap` (29)

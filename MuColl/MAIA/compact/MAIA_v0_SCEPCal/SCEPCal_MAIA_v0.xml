@@ -40,8 +40,10 @@
 
   <define>
     <!-- Barrel front face at r = 1875 mm: clears the solenoid envelope (r <= 1856.9 mm) -->
-    <!-- Endcap front face at |z| = 2307 mm: clears the solenoid once Solenoid_half_length = 2292 mm -->
-    <constant name="scepcal_barrel_half_z"         value="2307*mm"/>
+    <!-- Endcap crystals start at |z| = scepcal_barrel_half_z, but the endcap envelope (tilted crystal corners)
+         starts ~3.7 mm earlier, at |z| = 2307.3 mm. That clears the trackers (|z| <= 2306 mm) by 1.3 mm,
+         as the MAIA_v0 ECal endcap did, and the solenoid once Solenoid_half_length = 2292 mm -->
+    <constant name="scepcal_barrel_half_z"         value="2311*mm"/>
     <constant name="scepcal_barrel_inner_r"        value="1875*mm"/>
     <constant name="scepcal_phi_segments"          value="128"/>
     <constant name="scepcal_beampipe_opening"      value="45*cm"/>
@@ -50,21 +52,22 @@
     <constant name="scepcal_xtal_theta_width"      value="1*cm"/>
     <constant name="scepcal_xtal_divisions_f"      value="1"/>
     <constant name="scepcal_xtal_divisions_r"      value="1"/>
-    <!-- 23 cm of PbWO (~26 X0) so that the barrel (r <= ~2116 mm) and the endcap (|z| <= ~2547 mm)
+    <!-- 23 cm of PbWO (~26 X0) so that the barrel (r <= ~2116 mm) and the endcap (|z| <= ~2546 mm)
          fit inside the MAIA HCal (barrel r >= 2126 mm, endcap |z| >= 2575.8 mm) -->
     <constant name="scepcal_xtal_length_f"         value="5*cm"/>
     <constant name="scepcal_xtal_length_r"         value="18*cm"/>
     <constant name="scepcal_mainlayer_reargap"     value="1*cm"/>
-    <!-- Cut the conical tips of the barrel envelope (which reach |z| ~ 2587 mm) before the HCal endcap -->
+    <!-- Cut the conical tips of the barrel envelope (which reach |z| ~ 2592 mm) before the HCal endcap -->
     <constant name="scepcal_envelope_max_z"        value="HCalEndcap_min_z - 3*env_safety"/>
 
-    <!-- Construct everything: barrel has 2*floor(2307/10) = 460 theta rings, 9 gamma towers per phi slice -->
+    <!-- Construct everything. The load ranges only skip rings/towers outside them, so the ends are set to the
+         readout field maxima (theta:11, gamma:4) rather than to the actual counts (462 barrel rings, 9 towers) -->
     <constant name="scepcal_phi_load_start"          value="0"/>
     <constant name="scepcal_phi_load_end"            value="scepcal_phi_segments-1"/>
     <constant name="scepcal_barrel_theta_load_start" value="0"/>
-    <constant name="scepcal_barrel_theta_load_end"   value="459"/>
+    <constant name="scepcal_barrel_theta_load_end"   value="2047"/>
     <constant name="scepcal_barrel_gamma_load_start" value="0"/>
-    <constant name="scepcal_barrel_gamma_load_end"   value="8"/>
+    <constant name="scepcal_barrel_gamma_load_end"   value="15"/>
   </define>
 
   <readouts>
