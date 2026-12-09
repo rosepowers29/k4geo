@@ -802,6 +802,14 @@ static dd4hep::Ref_t create_detector_SCEPCal_MainLayer(dd4hep::Detector& theDete
 
   dd4hep::xml::setDetectorTypeFlag(detectorXML, ScepcalDetElement);
 
+  if (!CONSTRUCT_BARREL && !CONSTRUCT_ENDCAP)
+    throw std::runtime_error("SCEPCal_MainLayer: neither the barrel nor the endcap is constructed");
+  // With only one of barrel/endcap constructed, this detector is a standalone barrel (or endcap) subdetector:
+  // its DetElement owns the whole placement, so the VolumeManager registers all of its crystals.
+  // With both constructed (the original layout) only the barrel is registered, see below.
+  const bool BARREL_ONLY = CONSTRUCT_BARREL && !CONSTRUCT_ENDCAP;
+  const bool ENDCAP_ONLY = CONSTRUCT_ENDCAP && !CONSTRUCT_BARREL;
+
   auto extensionData = new dd4hep::rec::LayeredCalorimeterData;
   const double XTAL_LEN = XTAL_LEN_F + XTAL_LEN_R;
   const double thEcInner = thC_ec_beg - D_THETA_ENDCAP / 2;
@@ -818,6 +826,24 @@ static dd4hep::Ref_t create_detector_SCEPCal_MainLayer(dd4hep::Detector& theDete
   extensionData->layers.at(0).sensitive_thickness = XTAL_LEN_F;
   extensionData->layers.at(1).sensitive_thickness = XTAL_LEN_R;
   extensionData->layoutType = dd4hep::rec::LayeredCalorimeterData::BarrelLayout;
+  if (BARREL_ONLY) {
+    // [rmin, rmax, zmin, zmax] of the barrel crystals (front face at BARREL_INNER_R, half length BARREL_HALF_Z)
+    extensionData->extent[2] = 0.;
+    extensionData->extent[3] = BARREL_HALF_Z;
+    extensionData->extent[4] = 0.;
+    extensionData->extent[5] = 0.;
+  } else if (ENDCAP_ONLY) {
+    // [rmin, rmax, zmin, zmax] of one endcap (front face at |z| = BARREL_HALF_Z); layer distances along z
+    extensionData->extent[0] = BARREL_HALF_Z * std::tan(thEcInner) - PROJ_OFFSET_R;
+    extensionData->extent[1] = BARREL_INNER_R + XTAL_LEN * std::sin(THETA_SIZE_ENDCAP);
+    extensionData->extent[2] = BARREL_HALF_Z;
+    extensionData->extent[3] = BARREL_HALF_Z + XTAL_LEN * std::cos(thEcInner);
+    extensionData->extent[4] = 0.;
+    extensionData->extent[5] = 0.;
+    extensionData->layers.at(0).distance = BARREL_HALF_Z;
+    extensionData->layers.at(1).distance = BARREL_HALF_Z + XTAL_LEN_F;
+    extensionData->layoutType = dd4hep::rec::LayeredCalorimeterData::EndcapLayout;
+  }
   ScepcalDetElement.addExtension<dd4hep::rec::LayeredCalorimeterData>(extensionData);
 
   // Global assembly volumes
@@ -839,27 +865,51 @@ static dd4hep::Ref_t create_detector_SCEPCal_MainLayer(dd4hep::Detector& theDete
                                               rminBarrelPolyhedra, rmaxBarrelPolyhedra);
   dd4hep::Volume barrelGlobalAssemblyVol("barrelGlobalAssemblyVol", barrelGlobalAssemblyShape, theDetector.air());
   barrelGlobalAssemblyVol.setVisAttributes(theDetector, barrelAssemblyGlobalVisXML.visStr());
-  dd4hep::PlacedVolume barrelAssemblyPlacedVol = experimentalHall.placeVolume(barrelGlobalAssemblyVol);
-  barrelAssemblyPlacedVol.addPhysVolID("system", BARREL_SYSTEM_NO);
 
   dd4hep::Polyhedra endcapGlobalAssemblyShape(PHI_SEGMENTS, D_PHI_GLOBAL / 2, 2 * M_PI, zEndcapPolyhedra,
                                               rminEndcapPolyhedra, rmaxEndcapPolyhedra);
   dd4hep::Volume endcapGlobalAssemblyVol("endcapGlobalAssemblyVol", endcapGlobalAssemblyShape, theDetector.air());
   endcapGlobalAssemblyVol.setVisAttributes(theDetector, endcapAssemblyGlobalVisXML.visStr());
-  dd4hep::PlacedVolume endcapAssemblyPlacedVol = experimentalHall.placeVolume(endcapGlobalAssemblyVol);
-  endcapAssemblyPlacedVol.addPhysVolID("system", ENDCAP_SYSTEM_NO);
 
   dd4hep::Polyhedra endcapGlobalAssemblyShape_1(PHI_SEGMENTS, D_PHI_GLOBAL / 2, 2 * M_PI, zEndcapPolyhedra_1,
                                                 rminEndcapPolyhedra_1, rmaxEndcapPolyhedra_1);
   dd4hep::Volume endcapGlobalAssemblyVol_1("endcapGlobalAssemblyVol_1", endcapGlobalAssemblyShape_1, theDetector.air());
   endcapGlobalAssemblyVol_1.setVisAttributes(theDetector, endcapAssemblyGlobalVisXML.visStr());
-  dd4hep::PlacedVolume endcapAssemblyPlacedVol_1 = experimentalHall.placeVolume(endcapGlobalAssemblyVol_1);
-  endcapAssemblyPlacedVol_1.addPhysVolID("system", ENDCAP_SYSTEM_NO);
-  endcapAssemblyPlacedVol_1.addPhysVolID("theta", 1);
 
-  // Only the barrel placement is registered with the DetElement: the VolumeManager accepts a single
-  // "system" value per top-level DetElement, and the endcaps use a different one (ENDCAP_SYSTEM_NO).
-  ScepcalDetElement.setPlacement(barrelAssemblyPlacedVol);
+  if (BARREL_ONLY) {
+    dd4hep::PlacedVolume barrelAssemblyPlacedVol = experimentalHall.placeVolume(barrelGlobalAssemblyVol);
+    barrelAssemblyPlacedVol.addPhysVolID("system", BARREL_SYSTEM_NO);
+    ScepcalDetElement.setPlacement(barrelAssemblyPlacedVol);
+  } else if (ENDCAP_ONLY) {
+    // Both endcaps go into one assembly, placed with the single "system" volID the VolumeManager requires of a
+    // top-level DetElement. The +z and -z crystals are told apart by their theta index (iTheta vs iTheta_neg).
+    dd4hep::Assembly endcapsAssembly(detName + "_assembly");
+    dd4hep::PlacedVolume endcapAssemblyPlacedVol = endcapsAssembly.placeVolume(endcapGlobalAssemblyVol);
+    dd4hep::PlacedVolume endcapAssemblyPlacedVol_1 = endcapsAssembly.placeVolume(endcapGlobalAssemblyVol_1);
+    dd4hep::PlacedVolume endcapsPlacedVol = experimentalHall.placeVolume(endcapsAssembly);
+    endcapsPlacedVol.addPhysVolID("system", ENDCAP_SYSTEM_NO);
+    ScepcalDetElement.setPlacement(endcapsPlacedVol);
+
+    dd4hep::DetElement endcapPosDetElement(ScepcalDetElement, detName + "_positive", 1);
+    endcapPosDetElement.setPlacement(endcapAssemblyPlacedVol);
+    dd4hep::DetElement endcapNegDetElement(ScepcalDetElement, detName + "_negative", 2);
+    endcapNegDetElement.setPlacement(endcapAssemblyPlacedVol_1);
+  } else {
+    dd4hep::PlacedVolume barrelAssemblyPlacedVol = experimentalHall.placeVolume(barrelGlobalAssemblyVol);
+    barrelAssemblyPlacedVol.addPhysVolID("system", BARREL_SYSTEM_NO);
+
+    dd4hep::PlacedVolume endcapAssemblyPlacedVol = experimentalHall.placeVolume(endcapGlobalAssemblyVol);
+    endcapAssemblyPlacedVol.addPhysVolID("system", ENDCAP_SYSTEM_NO);
+
+    dd4hep::PlacedVolume endcapAssemblyPlacedVol_1 = experimentalHall.placeVolume(endcapGlobalAssemblyVol_1);
+    endcapAssemblyPlacedVol_1.addPhysVolID("system", ENDCAP_SYSTEM_NO);
+    endcapAssemblyPlacedVol_1.addPhysVolID("theta", 1);
+
+    // Only the barrel placement is registered with the DetElement: the VolumeManager accepts a single
+    // "system" value per top-level DetElement, and the endcaps use a different one (ENDCAP_SYSTEM_NO).
+    // Build the barrel and the endcaps as two detectors (construct="false" on one side each) to register both.
+    ScepcalDetElement.setPlacement(barrelAssemblyPlacedVol);
+  }
 
   // Pre-build phi rotation maps
   std::unordered_map<int, RotationZ> phi_barrel_rotations, phi_endcap_rotations;

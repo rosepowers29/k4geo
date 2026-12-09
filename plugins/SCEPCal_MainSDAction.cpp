@@ -46,9 +46,12 @@ namespace sim {
 
   template <>
   void Geant4SensitiveAction<SCEPCal_MainSDAction>::defineCollections() {
-    m_collectionID = defineCollection<Geant4Calorimeter::Hit>("SCEPCal_MainEdep");
-    m_userData.m_collectionID_scint = defineCollection<Geant4Calorimeter::Hit>("SCEPCal_MainScounts");
-    m_userData.m_collectionID_ceren = defineCollection<Geant4Calorimeter::Hit>("SCEPCal_MainCcounts");
+    // Collection names follow the readout name (readout "SCEPCal_Main" -> SCEPCal_MainEdep, ...), so that
+    // several SCEPCal_MainLayer detectors (e.g. separate barrel and endcap) can coexist with their own readouts.
+    const std::string prefix = m_readout.name();
+    m_collectionID = defineCollection<Geant4Calorimeter::Hit>(prefix + "Edep");
+    m_userData.m_collectionID_scint = defineCollection<Geant4Calorimeter::Hit>(prefix + "Scounts");
+    m_userData.m_collectionID_ceren = defineCollection<Geant4Calorimeter::Hit>(prefix + "Ccounts");
   }
 
   template <>

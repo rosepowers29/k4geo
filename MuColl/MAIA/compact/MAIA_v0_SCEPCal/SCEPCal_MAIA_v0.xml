@@ -71,22 +71,30 @@
   </define>
 
   <readouts>
-    <readout name="SCEPCal_Main">
+    <!-- One readout per detector: the SD action names its collections after the readout,
+         giving SCEPCal_MainBarrel{Edep,Scounts,Ccounts} and SCEPCal_MainEndcap{Edep,Scounts,Ccounts} -->
+    <readout name="SCEPCal_MainBarrel">
+      <segmentation type="SCEPCal_MainSegmentation_k4geo"/>
+      <id>system:5,phi:7,theta:11,gamma:4,epsilon:4,depth:1,cherenkov:1</id>
+    </readout>
+    <readout name="SCEPCal_MainEndcap">
       <segmentation type="SCEPCal_MainSegmentation_k4geo"/>
       <id>system:5,phi:7,theta:11,gamma:4,epsilon:4,depth:1,cherenkov:1</id>
     </readout>
   </readouts>
 
   <detectors>
-    <!-- Takes over the MAIA ECal IDs: barrel crystals carry system=DetID_ECal_Barrel (20),
-         endcap crystals system=DetID_ECal_Endcap (29) -->
+    <!-- The same SCEPCal_MainLayer factory builds the barrel and the endcaps as two subdetectors, so that each
+         is a top-level DetElement with a single "system" volID and gets registered with the VolumeManager.
+         They take over the MAIA ECal IDs: barrel system=DetID_ECal_Barrel (20), endcaps DetID_ECal_Endcap (29).
+         Both blocks must carry identical <dim> parameters: the endcap geometry depends on the barrel dimensions. -->
     <detector id="DetID_ECal_Barrel"
-              name="SCEPCal_MainLayer"
+              name="SCEPCal_Barrel"
               type="SCEPCal_MainLayer"
-              readout="SCEPCal_Main"
+              readout="SCEPCal_MainBarrel"
               vis="scepcalAssemblyGlobalVis"
               sensitive="true">
-      <type_flags type="DetType_CALORIMETER + DetType_ELECTROMAGNETIC + DetType_BARREL + DetType_ENDCAP"/>
+      <type_flags type="DetType_CALORIMETER + DetType_ELECTROMAGNETIC + DetType_BARREL"/>
 
       <dim    barrelHalfZ="scepcal_barrel_half_z"
               barrelInnerR="scepcal_barrel_inner_r"
@@ -120,6 +128,62 @@
               />
 
       <barrel    system="DetID_ECal_Barrel" construct="true"/>
+      <endcap    system="DetID_ECal_Endcap" construct="false"/>
+
+      <crystalF  material="PbWO"          vis="crystalFVis"/>
+      <crystalR  material="PbWO"          vis="crystalRVis"/>
+
+      <barrelAssemblyGlobalVis  vis="barrelAssemblyGlobalVis"/>
+      <barrelAssemblyPhiVis     vis="barrelAssemblyPhiVis"/>
+      <barrelAssemblyThetaVis   vis="barrelAssemblyThetaVis"/>
+
+      <endcapAssemblyGlobalVis  vis="endcapAssemblyGlobalVis"/>
+      <endcapAssemblyPhiVis     vis="endcapAssemblyPhiVis"/>
+      <endcapAssemblyThetaVis   vis="endcapAssemblyThetaVis"/>
+
+      <scepcalAssemblyGlobalVis vis="scepcalAssemblyGlobalVis"/>
+    </detector>
+
+    <detector id="DetID_ECal_Endcap"
+              name="SCEPCal_Endcap"
+              type="SCEPCal_MainLayer"
+              readout="SCEPCal_MainEndcap"
+              vis="scepcalAssemblyGlobalVis"
+              sensitive="true">
+      <type_flags type="DetType_CALORIMETER + DetType_ELECTROMAGNETIC + DetType_ENDCAP"/>
+
+      <dim    barrelHalfZ="scepcal_barrel_half_z"
+              barrelInnerR="scepcal_barrel_inner_r"
+
+              crystalThetaWidth="scepcal_xtal_theta_width"
+
+              crystalDivisionsF="scepcal_xtal_divisions_f"
+              crystalDivisionsR="scepcal_xtal_divisions_r"
+
+              crystalFlength="scepcal_xtal_length_f"
+              crystalRlength="scepcal_xtal_length_r"
+
+              beampipe_opening="scepcal_beampipe_opening"
+              rear_gap="scepcal_mainlayer_reargap"
+
+              phiSegments="scepcal_phi_segments"
+
+              projectiveOffsetR="scepcal_projective_offset_r"
+              projectiveOffsetX="scepcal_projective_offset_x"
+
+              envelopeMaxZ="scepcal_envelope_max_z"
+
+              useOpticalSurfaces="false"
+
+              phi_load_start="scepcal_phi_load_start"
+              phi_load_end="scepcal_phi_load_end"
+              theta_load_start="scepcal_barrel_theta_load_start"
+              theta_load_end="scepcal_barrel_theta_load_end"
+              gamma_load_start="scepcal_barrel_gamma_load_start"
+              gamma_load_end="scepcal_barrel_gamma_load_end"
+              />
+
+      <barrel    system="DetID_ECal_Barrel" construct="false"/>
       <endcap    system="DetID_ECal_Endcap" construct="true"/>
 
       <crystalF  material="PbWO"          vis="crystalFVis"/>

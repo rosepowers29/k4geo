@@ -43,10 +43,14 @@ The following MAIA detector models are available in k4geo ( current production m
   - 5 cm front + 18 cm rear PbWO crystals (~26 X0), so that the calorimeter fits inside the MAIA HCal
     (barrel r <= ~2116 mm, endcap |z| <= ~2546 mm); the conical tips of the barrel envelope are clipped
     at `HCalEndcap_min_z` with the `envelopeMaxZ` option
-  - takes over the ECal IDs: detector ID and barrel `system` = `DetID_ECal_Barrel` (20),
-    endcap `system` = `DetID_ECal_Endcap` (29)
-  - readout `SCEPCal_Main`; with `SCEPCal_MainSDAction` the hit collections are `SCEPCal_MainEdep`,
-    `SCEPCal_MainScounts` and `SCEPCal_MainCcounts`. Cherenkov photons are produced by Geant4, so the
+  - built as two subdetectors from the same `SCEPCal_MainLayer` factory (`construct="false"` on the other part),
+    so both are top-level DetElements registered with the VolumeManager and carry their own type flags and
+    `LayeredCalorimeterData`: `SCEPCal_Barrel` (ID and `system` = `DetID_ECal_Barrel`, 20) and `SCEPCal_Endcap`
+    (`DetID_ECal_Endcap`, 29; both endcaps in one assembly, with child DetElements `SCEPCal_Endcap_positive`
+    and `SCEPCal_Endcap_negative`, told apart by the theta index)
+  - readouts `SCEPCal_MainBarrel` and `SCEPCal_MainEndcap`; `SCEPCal_MainSDAction` names its collections after
+    the readout: `SCEPCal_MainBarrelEdep`, `SCEPCal_MainBarrelScounts`, `SCEPCal_MainBarrelCcounts` and the same
+    for `SCEPCal_MainEndcap`. Cherenkov photons are produced by Geant4, so the
     simulation needs Cherenkov/optical-photon physics; scintillation is parametrized from the energy deposit
 - `Solenoid_half_length` reduced from 2307 mm to 2292 mm so the solenoid clears the SCEPCal endcap front face.
   The field is unchanged (its `zmax` is set from `ECalEndcap_min_z`, which is kept)
